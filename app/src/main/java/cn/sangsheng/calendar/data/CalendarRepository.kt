@@ -25,9 +25,9 @@ class CalendarRepository private constructor(context: Context) {
     }
 
     fun eventsOn(date: LocalDate): List<CalendarEvent> =
-        events.filter { it.date == date }.sortedBy { it.timeText ?: "99:99" }
+        events.filter { it.occursOn(date) }.sortedBy { it.timeText ?: "99:99" }
 
-    fun hasEventOn(date: LocalDate): Boolean = events.any { it.date == date }
+    fun hasEventOn(date: LocalDate): Boolean = events.any { it.occursOn(date) }
 
     fun addEvent(
         title: String,
@@ -125,6 +125,9 @@ class CalendarRepository private constructor(context: Context) {
                         colorIndex = o.optInt("color"),
                         remindEnabled = o.optBoolean("remind", false),
                         remindMinutesBefore = o.optInt("remindBefore", 10),
+                        repeat = runCatching {
+                            RepeatRule.valueOf(o.optString("repeat", RepeatRule.NONE.name))
+                        }.getOrDefault(RepeatRule.NONE),
                     )
                 )
             }
@@ -160,6 +163,7 @@ class CalendarRepository private constructor(context: Context) {
                     .put("color", e.colorIndex)
                     .put("remind", e.remindEnabled)
                     .put("remindBefore", e.remindMinutesBefore)
+                    .put("repeat", e.repeat.name)
             )
         }
         val cArr = JSONArray()

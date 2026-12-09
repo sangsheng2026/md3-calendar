@@ -53,7 +53,7 @@ fun WeekScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     val week = remember(selected, weekStart) { DateX.weekDatesOf(selected, weekStart) }
-    val dayEvents = events.filter { it.date == selected }.sortedBy { it.timeText ?: "99:99" }
+    val dayEvents = events.filter { it.occursOn(selected) }.sortedBy { it.timeText ?: "99:99" }
 
     Column(modifier.fillMaxSize()) {
         Text(
@@ -79,7 +79,7 @@ fun WeekScreen(
                                 date = date,
                                 isToday = date == today,
                                 isSelected = date == selected,
-                                hasEvent = events.any { it.date == date },
+                                hasEvent = events.any { it.occursOn(date) },
                                 showLunar = showLunar,
                                 showFestival = showFestival,
                                 onClick = { onSelect(date) },

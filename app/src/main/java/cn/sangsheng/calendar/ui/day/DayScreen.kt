@@ -46,7 +46,7 @@ fun DayScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     val lunar = remember(selected) { LunarEngine.of(selected) }
-    val dayEvents = events.filter { it.date == selected }.sortedBy { it.timeText ?: "99:99" }
+    val dayEvents = events.filter { it.occursOn(selected) }.sortedBy { it.timeText ?: "99:99" }
     val holidayName = OfficialHolidays.holidayName(selected)
     val holidayDay = OfficialHolidays.holidayDayIndex(selected)
     val isMakeupWorkday = OfficialHolidays.isMakeupWorkday(selected)

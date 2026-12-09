@@ -51,7 +51,15 @@ fun YearScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     var year by remember { mutableIntStateOf(today.year) }
-    val eventDates by remember(events) { derivedStateOf { events.map { it.date }.toHashSet() } }
+    val eventDates by remember(events, year) {
+        derivedStateOf {
+            val start = LocalDate.of(year, 1, 1)
+            (0 until 366)
+                .map { start.plusDays(it.toLong()) }
+                .filter { d -> d.year == year && events.any { e -> e.occursOn(d) } }
+                .toHashSet()
+        }
+    }
 
     Column(modifier.fillMaxSize()) {
         Row(

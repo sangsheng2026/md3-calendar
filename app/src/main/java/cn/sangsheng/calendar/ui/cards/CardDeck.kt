@@ -74,6 +74,7 @@ fun CardDeck(
     modifier: Modifier = Modifier,
     onEventClick: (CalendarEvent) -> Unit = {},
     onCountdownClick: (CountdownItem) -> Unit = {},
+    onAlmanacClick: () -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
     var appeared by remember { mutableStateOf(false) }
@@ -132,16 +133,29 @@ fun CardDeck(
                 }
             }
 
-            // ② 选中日的农历 / 干支
+            // ② 选中日的农历 / 干支 —— 点开进黄历详情
             val lunar = LunarEngine.of(selected)
-            BigCard(container = cs.secondaryContainer) {
-                Text(
-                    text = lunar.lunarFullName,
-                    fontSize = 30.sp,
-                    lineHeight = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = cs.onSecondaryContainer,
-                )
+            BigCard(
+                container = cs.secondaryContainer,
+                onClick = onAlmanacClick,
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = lunar.lunarFullName,
+                        fontSize = 30.sp,
+                        lineHeight = 36.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSecondaryContainer,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "黄历 ›",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = cs.onSecondaryContainer.copy(alpha = 0.6f),
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "${lunar.ganZhiYear}${lunar.shengXiao}年 ${lunar.ganZhiMonth}月 ${lunar.ganZhiDay}日",
@@ -150,38 +164,45 @@ fun CardDeck(
                 )
             }
 
-            // ③ 下一个节气 / 节日倒计时
-            val nextJieQi = LunarEngine.nextJieQi(today)
-            if (nextJieQi != null) {
-                val (name, offset) = nextJieQi
-                val date = today.plusDays(offset)
+            // ③ 未来节日 / 节气倒数（同一天只留一个）
+            val upcoming = remember(today) { LunarEngine.upcomingEvents(today, 75) }
+            if (upcoming.isNotEmpty()) {
                 BigCard(container = cs.tertiaryContainer) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = name,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onTertiaryContainer,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = if (offset == 0L) "今天" else "${offset}天",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onTertiaryContainer.copy(alpha = 0.55f),
-                        )
+                    upcoming.take(4).forEachIndexed { index, item ->
+                        if (index > 0) Spacer(Modifier.height(16.dp))
+                        val days = DateX.daysBetween(today, item.date)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = item.name,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.onTertiaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = "${item.date.monthValue}月${item.date.dayOfMonth}日 | " +
+                                        DateX.weekdayFullName(item.date),
+                                    fontSize = 13.sp,
+                                    color = cs.onTertiaryContainer.copy(alpha = 0.68f),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = if (days == 0L) "今天" else "${days}天",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onTertiaryContainer.copy(alpha = 0.6f),
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "${date.monthValue}月${date.dayOfMonth}日 | ${DateX.weekdayFullName(date)}",
-                        fontSize = 14.sp,
-                        color = cs.onTertiaryContainer.copy(alpha = 0.7f),
-                    )
                 }
             }
 
             // ④ 选中日的日程（点条目编辑）
-            val dayEvents = events.filter { it.date == selected }.sortedBy { it.timeText ?: "99:99" }
+            val dayEvents = events.filter { it.occursOn(selected) }.sortedBy { it.timeText ?: "99:99" }
             if (dayEvents.isNotEmpty()) {
                 val palette = listOf(cs.primary, cs.tertiary, cs.secondary, cs.error, cs.primary.copy(alpha = 0.55f))
                 BigCard(container = cs.surfaceContainerHigh) {

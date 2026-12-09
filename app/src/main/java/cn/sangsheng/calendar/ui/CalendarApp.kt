@@ -13,7 +13,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +39,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -53,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -61,7 +66,9 @@ import cn.sangsheng.calendar.data.AppSettings
 import cn.sangsheng.calendar.data.CalendarEvent
 import cn.sangsheng.calendar.data.CalendarRepository
 import cn.sangsheng.calendar.data.CountdownItem
+import cn.sangsheng.calendar.data.RepeatRule
 import cn.sangsheng.calendar.ui.day.DayScreen
+import cn.sangsheng.calendar.ui.lunar.AlmanacSheet
 import cn.sangsheng.calendar.ui.month.MonthScreen
 import cn.sangsheng.calendar.ui.nav.BottomPillNav
 import cn.sangsheng.calendar.ui.nav.CalTab
@@ -85,6 +92,7 @@ fun CalendarApp(settings: AppSettings) {
     val tab = CalTab.entries.getOrElse(tabIndex) { CalTab.MONTH }
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showAlmanac by rememberSaveable { mutableStateOf(false) }
     var focusMonth by remember { mutableStateOf<YearMonth?>(null) }
     var showMenu by remember { mutableStateOf(false) }
 
@@ -115,6 +123,9 @@ fun CalendarApp(settings: AppSettings) {
     // 设置页是覆盖层，必须自己拦返回键，否则手势返回会直接退出 App
     BackHandler(enabled = showSettings) {
         showSettings = false
+    }
+    BackHandler(enabled = showAlmanac) {
+        showAlmanac = false
     }
 
     Scaffold(
@@ -158,8 +169,11 @@ fun CalendarApp(settings: AppSettings) {
                             onOpenMenu = { showMenu = true },
                             onEventClick = { editingEvent = it },
                             onCountdownClick = { editingCountdown = it },
+                            onAlmanacClick = { showAlmanac = true },
                             focusMonth = focusMonth,
                             onFocusConsumed = { focusMonth = null },
+                            gridLevel = settings.monthGridLevel,
+                            onGridLevelChange = { settings.updateMonthGridLevel(it) },
                         )
 
                         CalTab.WEEK -> WeekScreen(
@@ -213,6 +227,29 @@ fun CalendarApp(settings: AppSettings) {
                         SettingsScreen(
                             settings = settings,
                             onBack = { showSettings = false },
+                        )
+                    }
+                }
+            }
+
+            // 黄历二级页：从下方浮起，盖住整个界面
+            AnimatedVisibility(
+                visible = showAlmanac,
+                enter = slideInVertically(tween(300)) { it / 3 } + fadeIn(tween(200)),
+                exit = slideOutVertically(tween(240)) { it / 3 } + fadeOut(tween(140)),
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                    ) {
+                        AlmanacSheet(
+                            date = selected,
+                            onBack = { showAlmanac = false },
                         )
                     }
                 }
@@ -338,6 +375,8 @@ private fun EventEditor(
     var date by remember { mutableStateOf(initial?.date ?: defaultDate) }
     var remind by remember { mutableStateOf(initial?.remindEnabled ?: false) }
     var remindBefore by remember { mutableStateOf(initial?.remindMinutesBefore ?: 10) }
+    var repeatRule by remember { mutableStateOf(initial?.repeat ?: RepeatRule.NONE) }
+    var showRepeatPicker by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
 
     AlertDialog(
@@ -370,6 +409,27 @@ private fun EventEditor(
                 )
                 Spacer(Modifier.height(12.dp))
                 DatePickRow(label = "日期", date = date, onPick = { date = it })
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.large)
+                        .clickable { showRepeatPicker = true }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "重复",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = cs.onSurface,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = repeatRule.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("提醒", fontSize = 15.sp, color = cs.onSurface)
@@ -403,6 +463,7 @@ private fun EventEditor(
                             colorIndex = initial?.colorIndex ?: 0,
                             remindEnabled = remind,
                             remindMinutesBefore = remindBefore,
+                            repeat = repeatRule,
                         )
                     )
                 },
@@ -419,6 +480,44 @@ private fun EventEditor(
             }
         },
     )
+
+    if (showRepeatPicker) {
+        AlertDialog(
+            onDismissRequest = { showRepeatPicker = false },
+            title = { Text("重复") },
+            text = {
+                Column {
+                    RepeatRule.entries.forEach { rule ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.large)
+                                .clickable {
+                                    repeatRule = rule
+                                    showRepeatPicker = false
+                                }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = rule == repeatRule,
+                                onClick = null,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = rule.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (rule == repeatRule) cs.primary else cs.onSurface,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRepeatPicker = false }) { Text("关闭") }
+            },
+        )
+    }
 }
 
 @Composable

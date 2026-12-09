@@ -39,6 +39,10 @@ class AppSettings private constructor(context: Context) {
     var showFestival by mutableStateOf(prefs.getBoolean(KEY_SHOW_FESTIVAL, true))
         private set
 
+    /** 月历高度档位：0=一周，1=整月，2=整月撑开（显示干支） */
+    var monthGridLevel by mutableStateOf(prefs.getInt(KEY_MONTH_GRID, 1).coerceIn(0, 2))
+        private set
+
     fun updateThemeMode(value: ThemeMode) {
         themeMode = value
         prefs.edit().putString(KEY_THEME, value.name).apply()
@@ -64,12 +68,19 @@ class AppSettings private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_SHOW_FESTIVAL, value).apply()
     }
 
+    fun updateMonthGridLevel(value: Int) {
+        val clamped = value.coerceIn(0, 2)
+        monthGridLevel = clamped
+        prefs.edit().putInt(KEY_MONTH_GRID, clamped).apply()
+    }
+
     companion object {
         private const val KEY_THEME = "theme_mode"
         private const val KEY_WALLPAPER = "use_wallpaper_color"
         private const val KEY_WEEK_START = "week_start"
         private const val KEY_SHOW_LUNAR = "show_lunar"
         private const val KEY_SHOW_FESTIVAL = "show_festival"
+        private const val KEY_MONTH_GRID = "month_grid_level"
 
         @Volatile
         private var instance: AppSettings? = null
